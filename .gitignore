@@ -1,0 +1,41 @@
+# --- Gizli bilgiler ---
+.env
+*.env
+!.env.example
+appsettings.*.local.json
+
+# --- .NET / Visual Studio ---
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.rsuser
+TestResults/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Angular / Node ---
+node_modules/
+dist/
+.angular/
+
+# --- Veri (büyük ya da gizli olabilir) ---
+data/raw/*
+!data/raw/.gitkeep
+qdrant_storage/
+
+# --- Editör / işletim sistemi ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
