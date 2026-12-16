@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="HukukRag.Api/HukukRag.Api.csproj" />
+  <Project Path="HukukRag.Core/HukukRag.Core.csproj" />
+  <Project Path="HukukRag.DataAccess/HukukRag.DataAccess.csproj" />
+  <Project Path="HukukRag.Service/HukukRag.Service.csproj" />
+</Solution>

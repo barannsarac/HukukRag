@@ -112,51 +112,60 @@ Amaç: Tüm servislerin konuşacağı veriyi baştan netleştirmek. Sadece entit
 - `Chunk` payload: `chunk_id`, `document_id`, `belge_adi`, `bolum`, `madde_no`, `madde_baslik`, `chunk_type` (Madde/GeciciMadde/Tablo/Imza), `parca_no`, `sayfa`, `content`
 - Chunk'lar SQL'e kopyalanmaz (tek doğruluk kaynağı Qdrant); SQL tarafı yalnızca `MessageSource` ile referans verir.
 
-**Katmanlı mimari (.NET 10 LTS, Visual Studio 2026):**
+**Katmanlı mimari (.NET 10 LTS, Visual Studio 2026) — kuruldu:**
 
 ```
-backend/HukukRag.sln
-├── HukukRag.Domain          (Class Library)  → referans yok
-│   ├── Entities/            User, Document, ChatSession, Message, MessageSource, Feedback
-│   ├── Enums/               UserRole, DocumentStatus, DocumentType, MessageRole
-│   └── Common/BaseEntity.cs Id, CreatedAt, UpdatedAt
-├── HukukRag.Application     (Class Library)  → Domain
-│   ├── DTOs/                istek/cevap modelleri
-│   ├── Interfaces/          IRepository<T>, IUnitOfWork, IRagClient, ITokenService, IPasswordHasher
-│   ├── Services/            AuthService, DocumentService, ChatService
-│   └── Validators/          FluentValidation kuralları
-├── HukukRag.Infrastructure  (Class Library)  → Application
-│   ├── Persistence/         AppDbContext, Configurations/ (Fluent API), Migrations/, Repositories/
-│   ├── Rag/RagClient.cs     Python servisine HttpClient
-│   └── Security/            JwtTokenService, BCryptPasswordHasher
-└── HukukRag.Api             (ASP.NET Core Web API) → Application + Infrastructure
-    ├── Controllers/         Auth, Documents, Chat
-    ├── Hubs/RagHub.cs       SignalR
-    └── Middleware/          hata yakalama
+backend/HukukRag.slnx
+├── HukukRag.Core        (Class Library)  → referans yok
+│   ├── Entities/        BaseEntity, User, Document, ChatSession, Message, MessageSource, Feedback
+│   ├── Enums/           UserRole, DocumentStatus, DocumentType, MessageRole
+│   ├── DTOs/            istek/cevap modelleri
+│   ├── Repositories/    IGenericRepository<T>, IDocumentRepository … (arayüzler)
+│   ├── Services/        IAuthService, IDocumentService, IChatService, IRagClient (arayüzler)
+│   └── UnitOfWorks/     IUnitOfWork
+├── HukukRag.DataAccess  (Class Library)  → Core
+│   ├── Context/         AppDbContext
+│   ├── Configurations/  Fluent API (IEntityTypeConfiguration<T>)
+│   ├── Repositories/    GenericRepository<T> ve özel repository'ler
+│   ├── UnitOfWorks/     UnitOfWork
+│   ├── Seeds/           başlangıç verisi (Admin, User)
+│   └── Migrations/      EF Core üretir
+├── HukukRag.Service     (Class Library)  → DataAccess (+ Core)
+│   ├── Services/        AuthService, DocumentService, ChatService
+│   ├── Validations/     FluentValidation kuralları
+│   ├── Mappings/        Entity ↔ DTO dönüşümleri (extension metotlar)
+│   ├── Exceptions/      NotFoundException, ClientSideException …
+│   ├── Security/        JwtTokenService, şifre hash
+│   └── Rag/             RagClient (Python servisine HttpClient)
+└── HukukRag.Api         (ASP.NET Core Web API) → Service (+ Core)
+    ├── Controllers/     Auth, Documents, Chat
+    ├── Hubs/            RagHub (SignalR)
+    ├── Middlewares/     global hata yakalama
+    └── Extensions/      servis kayıtları (DI)
 ```
 
-Bağımlılık yönü içe doğrudur: Domain hiçbir şeye bağlı değildir; Application sadece arayüz tanımlar; somut işler Infrastructure'dadır.
+Bağımlılık zinciri: **Api → Service → DataAccess → Core**. Core hiçbir projeye bağlı değildir; arayüzler Core'da, somut sınıflar DataAccess ve Service'tedir.
 
-**NuGet paketleri:**
+**NuGet paketleri (kurulu):**
 
 | Proje | Paket | Ne için |
 |---|---|---|
-| Domain | — | Saf C#, paket yok |
-| Application | `FluentValidation`, `FluentValidation.DependencyInjectionExtensions` | DTO doğrulama |
-| Infrastructure | `Microsoft.EntityFrameworkCore.SqlServer` | EF Core + SQL Server |
-| Infrastructure | `Microsoft.EntityFrameworkCore.Design` | Migration |
-| Infrastructure | `BCrypt.Net-Next` | Şifre hash |
-| Infrastructure | `System.IdentityModel.Tokens.Jwt` | JWT üretme |
-| Infrastructure | `Microsoft.Extensions.Http.Resilience` | Python servisine yeniden deneme/zaman aşımı |
-| Api | `Microsoft.EntityFrameworkCore.Tools` | PMC'de `Add-Migration`, `Update-Database` |
-| Api | `Microsoft.AspNetCore.Authentication.JwtBearer` | JWT doğrulama |
-| Api | `Scalar.AspNetCore` | API test arayüzü (.NET 9+ şablonunda Swagger UI yok) |
-| Api | `Serilog.AspNetCore` | Loglama (opsiyonel) |
+| Core | — | Saf C#, paket yok |
+| DataAccess | `Microsoft.EntityFrameworkCore.SqlServer` 10.0.16 | EF Core + SQL Server |
+| Service | `FluentValidation`, `FluentValidation.DependencyInjectionExtensions` 12.2.0 | DTO doğrulama |
+| Service | `BCrypt.Net-Next` 4.2.1 | Şifre hash |
+| Service | `System.IdentityModel.Tokens.Jwt` 8.25.0 | JWT üretme |
+| Service | `Microsoft.Bcl.Cryptography` 10.0.16 | JWT paketinin getirdiği açıklı 10.0.2 sürümünü ezer (GHSA-jhxf-6qff-p2jg) |
+| Service | `Microsoft.Extensions.Http.Resilience` 10.11.1 | Python servisine yeniden deneme/zaman aşımı |
+| Api | `Microsoft.EntityFrameworkCore.Tools` 10.0.16 | PMC'de `Add-Migration`, `Update-Database` (Design'ı da getirir) |
+| Api | `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.16 | JWT doğrulama |
+| Api | `Scalar.AspNetCore` 3.5.2 | API test arayüzü: `/scalar` |
+| Api | `Serilog.AspNetCore` | Loglama (opsiyonel, henüz kurulmadı) |
 
 Bilinçli olarak eklenmeyenler: **AutoMapper ve MediatR** (ikisi de artık ticari lisanslı; eşleme elle veya extension metotlarıyla yapılır), **ASP.NET Identity** (bu proje için fazla ağır; `User` + BCrypt + JWT yeterli). SignalR ASP.NET Core'un içinde gelir, paket gerekmez.
 
 **Yapılacaklar:**
-- [ ] Yukarıdaki 4 projeli solution ve proje referansları
+- [x] Yukarıdaki 4 projeli solution, proje referansları ve paketler
 - [ ] Enum'lar, ilişkiler, indeksler (ör. `Message.ChatSessionId`, `Document.Status`)
 - [ ] İlk migration + SQL Server'a uygulama, seed: 1 Admin + 1 User
 - [ ] `rag-service/app/models.py`: `Chunk`, `AskRequest`, `AskResponse`, `SourceDto` (C# DTO'larıyla aynı alan adları)
@@ -210,7 +219,7 @@ Bilinçli olarak eklenmeyenler: **AutoMapper ve MediatR** (ikisi de artık ticar
 **Bitti sayılır:** Tek komutla (`python -m eval.run_eval`) karşılaştırma tablosu üretiliyor.
 
 ### Aşama 7 — ASP.NET Core API (8.–9. hafta)
-- [ ] Aşama 1'de kurulan katmanlar üzerine servisler (Application) ve controller'lar (Api)
+- [ ] Aşama 1'de kurulan katmanlar üzerine servisler (Service) ve controller'lar (Api)
 - [ ] JWT kimlik doğrulama, roller (Admin: belge yükler/siler, Kullanıcı: soru sorar)
 - [ ] Sohbet oturumu ve mesaj endpoint'leri (`Message` + `MessageSource` kaydı)
 - [ ] Python servisine `HttpClient` ile proxy; token akışını **SignalR** ile frontend'e aktar
