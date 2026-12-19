@@ -1,5 +1,7 @@
 using HukukRag.DataAccess;
 using Scalar.AspNetCore;
+using HukukRag.DataAccess.Repositories;
+using HukukRag.DataAccess.UnitOfWorks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,8 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-
+// Veritabanı
 builder.Services.AddDbContext<DatabaseConnection>();
+
+// Repository ve UnitOfWork
+builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
