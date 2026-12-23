@@ -22,5 +22,30 @@ namespace HukukRag.DataAccess
             optionsBuilder.UseSqlServer(
                 "Server=.\\SQLEXPRESS;Database=HukukRagDb;Trusted_Connection=True;TrustServerCertificate=True;");
         }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // Aynı e-posta ile iki hesap açılamaz.
+            // Uzunluk sınırı şart: SQL Server nvarchar(max) sütuna indeks koyamaz.
+            modelBuilder.Entity<User>(b =>
+            {
+                b.Property(x => x.Email).HasMaxLength(256);
+                b.HasIndex(x => x.Email).IsUnique();
+            });
+
+            // Aynı belge bir sohbete iki kez eklenemez
+            modelBuilder.Entity<ChatSessionDocument>()
+                .HasIndex(x => new { x.ChatSessionId, x.DocumentId })
+                .IsUnique();
+
+            // Kaynak olarak kullanılmış belge veritabanından silinemez (bunun yerine IsActive = false)
+            modelBuilder.Entity<MessageSource>()
+                .HasOne(x => x.Document)
+                .WithMany(x => x.MessageSources)
+                .HasForeignKey(x => x.DocumentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        }
     }
 }

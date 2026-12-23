@@ -68,9 +68,10 @@ namespace HukukRag.DataAccess.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChatSessionId");
-
                     b.HasIndex("DocumentId");
+
+                    b.HasIndex("ChatSessionId", "DocumentId")
+                        .IsUnique();
 
                     b.ToTable("ChatSessionDocuments");
                 });
@@ -96,6 +97,9 @@ namespace HukukRag.DataAccess.Migrations
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("PageCount")
                         .HasColumnType("int");
@@ -193,6 +197,9 @@ namespace HukukRag.DataAccess.Migrations
                     b.Property<Guid>("ChunkId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("ChunkType")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -212,6 +219,9 @@ namespace HukukRag.DataAccess.Migrations
 
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Sayfa")
+                        .HasColumnType("int");
 
                     b.Property<double>("Score")
                         .HasColumnType("float");
@@ -239,7 +249,8 @@ namespace HukukRag.DataAccess.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -256,6 +267,9 @@ namespace HukukRag.DataAccess.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.ToTable("Users");
                 });
@@ -326,7 +340,7 @@ namespace HukukRag.DataAccess.Migrations
                     b.HasOne("HukukRag.Core.Entities.Document", "Document")
                         .WithMany("MessageSources")
                         .HasForeignKey("DocumentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("HukukRag.Core.Entities.Message", "Message")
