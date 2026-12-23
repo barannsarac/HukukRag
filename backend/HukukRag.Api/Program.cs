@@ -2,8 +2,14 @@ using HukukRag.DataAccess;
 using Scalar.AspNetCore;
 using HukukRag.DataAccess.Repositories;
 using HukukRag.DataAccess.UnitOfWorks;
+using HukukRag.Service.Interfaces;
+using HukukRag.Service.Services;
+
+
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddScoped<IChatSessionDocumentService, ChatSessionDocumentService>();
 
 // Add services to the container.
 
