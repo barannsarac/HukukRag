@@ -1,13 +1,13 @@
-﻿using HukukRag.Core.Entities;
+using HukukRag.Core.DTOs;
 
 namespace HukukRag.Service.Interfaces
 {
     public interface IMessageService
     {
-        Task<IResponse<IEnumerable<Message>>> ListAll();
-        Task<IResponse<Message>> GetById(Guid id);
-        Task<IResponse<Message>> Create(Message message);
-        Task<IResponse<Message>> Update(Message message);
-        Task<IResponse<Message>> Delete(Guid id);
+        // Sohbet geçmişi (kaynaklar ve geri bildirimle birlikte, eskiden yeniye)
+        Task<IResponse<IEnumerable<MessageDto>>> ListBySession(Guid sessionId, Guid userId);
+
+        // Soruyu RAG servisine sorar, soruyu ve cevabı kaydeder, cevabı döndürür
+        Task<IResponse<MessageDto>> Ask(Guid sessionId, Guid userId, AskQuestionRequest request, CancellationToken cancellationToken = default);
     }
 }

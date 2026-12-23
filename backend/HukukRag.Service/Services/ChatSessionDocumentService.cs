@@ -1,8 +1,10 @@
-﻿using HukukRag.Core.Entities;
+using HukukRag.Core.DTOs;
+using HukukRag.Core.Entities;
 using HukukRag.Core.Enums;
 using HukukRag.DataAccess.Repositories;
 using HukukRag.DataAccess.UnitOfWorks;
 using HukukRag.Service.Interfaces;
+using HukukRag.Service.Mappings;
 using HukukRag.Service.Responses;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,67 +30,75 @@ namespace HukukRag.Service.Services
             _unitOfWork = unitOfWork;
         }
 
-        // Sohbetin dokümanlarını getirir
-        public async Task<IResponse<IEnumerable<Document>>> GetDocumentsBySession(Guid sessionId)
+        // Sohbetin dokümanlarını getirir (pasife alınanlar hariç)
+        public async Task<IResponse<IEnumerable<DocumentDto>>> GetDocumentsBySession(Guid sessionId, Guid userId)
         {
-            var session = await _chatSessionRepository.GetById(sessionId);
-            if (session == null)
-                return ResponseGeneric<IEnumerable<Document>>.Error("Sohbet bulunamadı");
+            if (!await IsOwner(sessionId, userId))
+                return ResponseGeneric<IEnumerable<DocumentDto>>.Error("Sohbet bulunamadı");
 
             var documents = await _chatSessionDocumentRepository.GetAll()
-                .Where(x => x.ChatSessionId == sessionId)
+                .AsNoTracking()
+                .Where(x => x.ChatSessionId == sessionId && x.Document.IsActive)
                 .Select(x => x.Document)
+                .OrderBy(x => x.Title)
                 .ToListAsync();
 
-            return ResponseGeneric<IEnumerable<Document>>.Success(documents);
+            return ResponseGeneric<IEnumerable<DocumentDto>>.Success(documents.Select(x => x.ToDto()).ToList());
         }
 
         // Sohbete doküman ekler
-        public async Task<IResponse<ChatSessionDocument>> AddDocumentToSession(Guid sessionId, Guid documentId)
+        public async Task<IResponse<DocumentDto>> AddDocumentToSession(Guid sessionId, Guid userId, Guid documentId)
         {
-            // 1) Sohbet var mı?
-            var session = await _chatSessionRepository.GetById(sessionId);
-            if (session == null)
-                return ResponseGeneric<ChatSessionDocument>.Error("Sohbet bulunamadı");
+            // 1) Sohbet var mı ve bu kullanıcının mı?
+            if (!await IsOwner(sessionId, userId))
+                return ResponseGeneric<DocumentDto>.Error("Sohbet bulunamadı");
 
             // 2) Doküman var mı ve hazır mı?
             var document = await _documentRepository.GetById(documentId);
-            if (document == null)
-                return ResponseGeneric<ChatSessionDocument>.Error("Doküman bulunamadı");
+            if (document == null || !document.IsActive)
+                return ResponseGeneric<DocumentDto>.Error("Doküman bulunamadı");
+
+            if (document.Status == DocumentStatus.Failed)
+                return ResponseGeneric<DocumentDto>.Error("Doküman işlenemediği için eklenemez");
 
             if (document.Status != DocumentStatus.Ready)
-                return ResponseGeneric<ChatSessionDocument>.Error("Doküman henüz işlenmedi");
+                return ResponseGeneric<DocumentDto>.Error("Doküman henüz işlenmedi");
 
             // 3) Zaten ekli mi?
             var exists = await _chatSessionDocumentRepository.GetAll()
                 .AnyAsync(x => x.ChatSessionId == sessionId && x.DocumentId == documentId);
             if (exists)
-                return ResponseGeneric<ChatSessionDocument>.Error("Doküman zaten bu sohbette");
+                return ResponseGeneric<DocumentDto>.Error("Doküman zaten bu sohbette");
 
             // 4) Ekle ve kaydet
-            var link = new ChatSessionDocument
+            _chatSessionDocumentRepository.Create(new ChatSessionDocument
             {
                 ChatSessionId = sessionId,
                 DocumentId = documentId
-            };
-            _chatSessionDocumentRepository.Create(link);
+            });
             await _unitOfWork.CommitAsync();
 
-            return ResponseGeneric<ChatSessionDocument>.Success(link, "Doküman sohbete eklendi");
+            return ResponseGeneric<DocumentDto>.Success(document.ToDto(), "Doküman sohbete eklendi");
         }
 
         // Sohbetten dokümanı çıkarır
-        public async Task<IResponse<ChatSessionDocument>> RemoveDocumentFromSession(Guid sessionId, Guid documentId)
+        public async Task<IResponse<bool>> RemoveDocumentFromSession(Guid sessionId, Guid userId, Guid documentId)
         {
+            if (!await IsOwner(sessionId, userId))
+                return ResponseGeneric<bool>.Error("Sohbet bulunamadı");
+
             var link = await _chatSessionDocumentRepository.GetAll()
                 .FirstOrDefaultAsync(x => x.ChatSessionId == sessionId && x.DocumentId == documentId);
             if (link == null)
-                return ResponseGeneric<ChatSessionDocument>.Error("Doküman bu sohbette değil");
+                return ResponseGeneric<bool>.Error("Doküman bu sohbette değil");
 
             _chatSessionDocumentRepository.Delete(link);
             await _unitOfWork.CommitAsync();
 
-            return ResponseGeneric<ChatSessionDocument>.Success(link, "Doküman sohbetten çıkarıldı");
+            return ResponseGeneric<bool>.Success(true, "Doküman sohbetten çıkarıldı");
         }
+
+        private Task<bool> IsOwner(Guid sessionId, Guid userId) =>
+            _chatSessionRepository.GetAll().AnyAsync(x => x.Id == sessionId && x.UserId == userId);
     }
 }

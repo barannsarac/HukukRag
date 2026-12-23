@@ -1,13 +1,11 @@
-﻿using HukukRag.Core.Entities;
+using HukukRag.Core.DTOs;
 
 namespace HukukRag.Service.Interfaces
 {
+    // Kayıt ve giriş işlemleri AuthService'te olacak
     public interface IUserService
     {
-        Task<IResponse<IEnumerable<User>>> ListAll();
-        Task<IResponse<User>> GetById(Guid id);
-        Task<IResponse<User>> Create(User user);
-        Task<IResponse<User>> Update(User user);
-        Task<IResponse<User>> Delete(Guid id);
+        Task<IResponse<IEnumerable<UserDto>>> ListAll();
+        Task<IResponse<UserDto>> GetById(Guid id);
     }
 }

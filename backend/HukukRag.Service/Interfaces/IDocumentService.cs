@@ -1,13 +1,17 @@
-﻿using HukukRag.Core.Entities;
+using HukukRag.Core.DTOs;
 
 namespace HukukRag.Service.Interfaces
 {
+    // Belgeler tüm kullanıcılara ortaktır. Yükleme ve silme yetkisi (Admin) controller'da kontrol edilecek.
     public interface IDocumentService
     {
-        Task<IResponse<IEnumerable<Document>>> ListAll();
-        Task<IResponse<Document>> GetById(Guid id);
-        Task<IResponse<Document>> Create(Document document);
-        Task<IResponse<Document>> Update(Document document);
-        Task<IResponse<Document>> Delete(Guid id);
+        Task<IResponse<IEnumerable<DocumentDto>>> ListAll();
+        Task<IResponse<DocumentDto>> GetById(Guid id);
+
+        // PDF'i diske, bilgisini veritabanına kaydeder. Belge Processing durumunda başlar.
+        Task<IResponse<DocumentDto>> Upload(Guid uploadedById, UploadDocumentRequest request, string fileName, Stream content);
+
+        // Kaydı silmez, pasife alır
+        Task<IResponse<bool>> Delete(Guid id);
     }
 }
