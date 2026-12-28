@@ -43,7 +43,7 @@ class ChunkStore:
         self._ensure_collection(len(vectors[0]))
         points = [
             models.PointStruct(
-                id=str(uuid5(document_id, str(chunk.sira))),  # Aynı chunk her yüklemede aynı kimliği alır
+                id=_point_id(document_id, chunk.sira),
                 vector={MEANING: vector, KEYWORD: keywords.document_vector(chunk.embedding_text)},
                 payload={"document_id": str(document_id), **asdict(chunk)},
             )
@@ -90,7 +90,17 @@ class ChunkStore:
             limit=limit,
             with_payload=True,
         )
-        return [_to_hit(point) for point in result.points]
+        return [_to_hit(point, point.score) for point in result.points]
+
+    def next_part(self, hit: SearchHit) -> SearchHit | None:
+        """Bölünmüş maddenin sonraki parçası."""
+        chunk = hit.chunk
+        points = self._client.retrieve(self._collection, [_point_id(hit.document_id, chunk.sira + 1)])
+        if not points:
+            return None
+        following = _to_hit(points[0], hit.score)
+        same_section = (following.chunk.chunk_type, following.chunk.heading) == (chunk.chunk_type, chunk.heading)
+        return following if same_section and following.chunk.parca_no == chunk.parca_no + 1 else None
 
     def _ensure_collection(self, vector_size: int) -> None:
         if self._client.collection_exists(self._collection):
@@ -110,14 +120,19 @@ class ChunkStore:
         self._client.create_payload_index(self._collection, "document_id", models.PayloadSchemaType.KEYWORD)
 
 
+def _point_id(document_id: UUID, sira: int) -> str:
+    """Aynı chunk her yüklemede aynı kimliği alır."""
+    return str(uuid5(document_id, str(sira)))
+
+
 def _document_condition(document_ids: list[UUID]) -> models.FieldCondition:
     return models.FieldCondition(
         key="document_id", match=models.MatchAny(any=[str(document_id) for document_id in document_ids])
     )
 
 
-def _to_hit(point: models.ScoredPoint) -> SearchHit:
+def _to_hit(point: models.ScoredPoint | models.Record, score: float) -> SearchHit:
     payload = dict(point.payload)
     document_id = UUID(payload.pop("document_id"))
     chunk = Chunk(**{**payload, "chunk_type": ChunkType(payload["chunk_type"])})
-    return SearchHit(UUID(str(point.id)), document_id, chunk, point.score)
+    return SearchHit(UUID(str(point.id)), document_id, chunk, score)

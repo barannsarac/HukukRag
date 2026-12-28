@@ -20,7 +20,9 @@ class Settings(BaseSettings):
     embed_model: str = "qwen3-embedding:0.6b"
     chat_model: str = "qwen3.5:4b"
 
-    rag_top_k: int = 5
+    # Modele en çok bu kadar chunk ve toplamda bu kadar karakter verilir
+    rag_top_k: int = 12
+    rag_context_chars: int = 8000
 
 
 settings = Settings()
