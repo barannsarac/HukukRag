@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     qdrant_url: str = "http://127.0.0.1:6333"
     qdrant_api_key: str = ""
-    qdrant_collection: str = "tis_chunks"
+    qdrant_collection: str = "hukuk_chunks"
 
     ollama_host: str = "http://127.0.0.1:11434"
     embed_model: str = "qwen3-embedding:0.6b"

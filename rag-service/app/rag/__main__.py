@@ -43,8 +43,10 @@ def main() -> int:
             return 0
 
         names = {document_id_of(path): path.name for path in args.pdf}
-        for hit in store.search(Embedder().embed_query(args.soru), list(names), settings.rag_top_k):
-            print(f"\n{hit.score:.3f}  {names[hit.document_id]}  s.{hit.chunk.sayfa}  {hit.chunk.heading}")
+        for hit in store.search(
+            args.soru, Embedder().embed_query(args.soru), list(names), settings.rag_top_k
+        ):
+            print(f"\n{hit.score:.4f}  {names[hit.document_id]}  s.{hit.chunk.sayfa}  {hit.chunk.heading}")
             print("       " + " ".join(hit.chunk.content.split())[:200])
     except (PdfReadError, EmbeddingError, FileNotFoundError) as error:
         print(f"Hata: {error}")

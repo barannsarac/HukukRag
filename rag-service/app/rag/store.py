@@ -1,4 +1,4 @@
-"""Chunk'ları Qdrant'a yazar ve arar."""
+"""Chunk'ları Qdrant'a yazar ve arar. Arama, anlam ve kelime aramasını birleştirir."""
 
 from dataclasses import asdict, dataclass
 from uuid import UUID, uuid5
@@ -8,8 +8,15 @@ from qdrant_client import QdrantClient, models
 from app.config import settings
 from app.ingest.chunk import Chunk
 from app.models import ChunkType
+from app.rag import keywords
 
 UPSERT_BATCH = 64
+
+MEANING = "anlam"  # Qwen vektörü
+KEYWORD = "kelime"  # BM25 vektörü
+
+CANDIDATES = 30  # Her aramadan birleştirmeye giren sonuç sayısı
+RRF_K = 60
 
 
 @dataclass(frozen=True)
@@ -17,7 +24,7 @@ class SearchHit:
     chunk_id: UUID
     document_id: UUID
     chunk: Chunk
-    score: float
+    score: float  # Sıralamalardan gelen birleşik puan (RRF), benzerlik yüzdesi değildir
 
 
 def create_client() -> QdrantClient:
@@ -37,7 +44,7 @@ class ChunkStore:
         points = [
             models.PointStruct(
                 id=str(uuid5(document_id, str(chunk.sira))),  # Aynı chunk her yüklemede aynı kimliği alır
-                vector=vector,
+                vector={MEANING: vector, KEYWORD: keywords.document_vector(chunk.embedding_text)},
                 payload={"document_id": str(document_id), **asdict(chunk)},
             )
             for chunk, vector in zip(chunks, vectors, strict=True)
@@ -63,14 +70,23 @@ class ChunkStore:
         document_filter = models.Filter(must=[_document_condition([document_id])])
         return self._client.count(self._collection, count_filter=document_filter, exact=True).count
 
-    def search(self, vector: list[float], document_ids: list[UUID], limit: int) -> list[SearchHit]:
-        """Yalnızca verilen belgelerde arar."""
+    def search(
+        self, question: str, vector: list[float], document_ids: list[UUID], limit: int
+    ) -> list[SearchHit]:
+        """Yalnızca verilen belgelerde arar. `vector`, sorunun embedding'idir."""
         if not document_ids or not self._client.collection_exists(self._collection):
             return []
+        document_filter = models.Filter(must=[_document_condition(document_ids)])
+        candidates = max(CANDIDATES, limit)
         result = self._client.query_points(
             self._collection,
-            query=vector,
-            query_filter=models.Filter(must=[_document_condition(document_ids)]),
+            prefetch=[
+                models.Prefetch(query=vector, using=MEANING, filter=document_filter, limit=candidates),
+                models.Prefetch(
+                    query=keywords.query_vector(question), using=KEYWORD, filter=document_filter, limit=candidates
+                ),
+            ],
+            query=models.RrfQuery(rrf=models.Rrf(k=RRF_K)),
             limit=limit,
             with_payload=True,
         )
@@ -78,16 +94,18 @@ class ChunkStore:
 
     def _ensure_collection(self, vector_size: int) -> None:
         if self._client.collection_exists(self._collection):
-            existing = self._client.get_collection(self._collection).config.params.vectors.size
+            vectors = self._client.get_collection(self._collection).config.params.vectors
+            existing = vectors[MEANING].size if isinstance(vectors, dict) and MEANING in vectors else None
             if existing != vector_size:
                 raise ValueError(
-                    f"'{self._collection}' koleksiyonu {existing} boyutlu, embedding modeli {vector_size} "
-                    "üretiyor. Model değiştiyse yeni bir koleksiyon adı verin."
+                    f"'{self._collection}' koleksiyonu bu sürümle uyumlu değil (beklenen boyut {vector_size}, "
+                    f"bulunan {existing}). Yeni bir koleksiyon adı verin."
                 )
             return
         self._client.create_collection(
             self._collection,
-            vectors_config=models.VectorParams(size=vector_size, distance=models.Distance.COSINE),
+            vectors_config={MEANING: models.VectorParams(size=vector_size, distance=models.Distance.COSINE)},
+            sparse_vectors_config={KEYWORD: models.SparseVectorParams(modifier=models.Modifier.IDF)},
         )
         self._client.create_payload_index(self._collection, "document_id", models.PayloadSchemaType.KEYWORD)
 
