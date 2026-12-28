@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using HukukRag.Api.Extensions;
 using HukukRag.DataAccess;
 using HukukRag.DataAccess.Repositories;
 using HukukRag.DataAccess.UnitOfWorks;
@@ -11,9 +13,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+// Enum'lar JSON'da sayı yerine adıyla görünsün: "role": "User"
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter())); // OpenAPI belgesi için
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApiWithJwt();
+
+// Kimlik doğrulama
+builder.Services.AddJwtAuthentication(builder.Configuration);
 
 // Veritabanı
 builder.Services.AddDbContext<DatabaseConnection>();
@@ -23,6 +31,7 @@ builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Servisler
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddScoped<IChatSessionService, ChatSessionService>();
@@ -50,7 +59,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseAuthorization();
+app.UseAuthentication(); // Kimsin? (token'ı okur)
+app.UseAuthorization();  // Yetkin var mı? ([Authorize])
 
 app.MapControllers();
 
