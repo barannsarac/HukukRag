@@ -6,6 +6,8 @@ namespace HukukRag.Core.Enums
         Madde = 0,
         GeciciMadde = 1,
         Tablo = 2,  // Örn. Ceza Cetveli
-        Imza = 3    // İmza bloğu
+        Imza = 3,   // İmza bloğu
+        Metin = 4,  // Maddelere ayrılmamış belgelerdeki bölüm veya paragraf
+        EkMadde = 5 // Kanunlardaki "Ek Madde 1"
     }
 }
